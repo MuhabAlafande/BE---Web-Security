@@ -7,21 +7,21 @@ namespace University_Library_Portal.Controller;
 [Route("api/[controller]")]
 public class MetadataController : ControllerBase
 {
+    private static readonly string[] SafeDomains =
+    {
+        "https://openlibrary.org",
+        "https://api.itbook.store"
+    };
+
     [HttpGet("fetch")]
     public async Task<IActionResult> Fetch(string url)
     {
-        // ❗ Intentionally vulnerable SSRF endpoint
+        if (!SafeDomains.Any(url.StartsWith))
+            return BadRequest("Access denied");
 
         using var client = new HttpClient();
+        var response = await client.GetStringAsync(url);
 
-        try
-        {
-            var data = await client.GetStringAsync(url);
-            return Ok(data);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest($"Error fetching URL: {ex.Message}");
-        }
+        return Ok(response);
     }
 }

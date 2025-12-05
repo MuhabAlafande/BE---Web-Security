@@ -1,45 +1,29 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using University_Library_Portal.Models;
 
 namespace University_Library_Portal.Controller;
 
 [ApiController]
 [Route("api/[controller]")]
-public class BooksController : ControllerBase
+public class BooksController(AppDbContext db) : ControllerBase
 {
-    // GET all books (no auth!)
-    [HttpGet]
-    public IActionResult GetAll()
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(string q)
     {
-        List<object> books = [];
-        using var con = DbHelper.GetConnection();
-        con.Open();
-        var cmd = new SqliteCommand("SELECT * FROM Books", con);
-        var reader = cmd.ExecuteReader();
-        while (reader.Read())
-        {
-            books.Add(new
-            {
-                Id = reader["Id"],
-                Title = reader["Title"],
-                Author = reader["Author"],
-                Price = reader["Price"]
-            });
-        }
+        var books = await db.Books
+            .Where(b => b.Title.Contains(q) || b.Author.Contains(q))
+            .ToListAsync();
 
         return Ok(books);
     }
 
-    // Vulnerable insert (no sanitization)
     [HttpPost("add")]
-    public IActionResult AddBook(string title, string author, string price)
+    public async Task<IActionResult> Add(string title, string author, long price)
     {
-        using var con = DbHelper.GetConnection();
-        con.Open();
-        var sql = $"INSERT INTO Books (Title, Author, Price, IsHidden) VALUES ('{title}','{author}','{price}', '{0}')"; // vulnerable!
-        var cmd = new SqliteCommand(sql, con);
-        cmd.ExecuteNonQuery();
+        await db.Books.AddAsync(new Book{Title = title, Author = author, Price = price});
+        await db.SaveChangesAsync();
 
-        return Ok("Inserted");
+        return Ok("Added");
     }
 }

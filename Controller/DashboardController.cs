@@ -1,27 +1,18 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
-using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace University_Library_Portal.Controller;
 
 [ApiController]
 [Route("api/[controller]")]
-public class DashboardController : ControllerBase
+public class DashboardController(AppDbContext db) : ControllerBase
 {
     // No auth check — direct access
+
     [HttpGet("stats")]
-    public IActionResult Stats()
+    public async Task<IActionResult> Stats()
     {
-        using var con = DbHelper.GetConnection();
-        con.Open();
-        var cmd = new SqliteCommand("SELECT COUNT(*) AS TotalBooks FROM Books", con);
-
-        var total = (long)cmd.ExecuteScalar()!;
-
-        return Ok(new
-        {
-            totalBooks = total,
-            adminSecretMessage = "No authorization protection!"
-        });
+        var count = await db.Books.CountAsync();
+        return Ok(new { books = count });
     }
 }

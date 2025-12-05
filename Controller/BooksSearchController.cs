@@ -1,32 +1,21 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
-using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace University_Library_Portal.Controller;
 
 [ApiController]
 [Route("api/[controller]")]
-public class BookSearchController : ControllerBase
+public class BookSearchController(AppDbContext db) : ControllerBase
 {
     [HttpGet("search")]
-    public IActionResult Search(string q)
+    public async Task<IActionResult> Search(string q)
     {
-        List<object> books = [];
-        using var con = DbHelper.GetConnection();
-        con.Open();
+        if (string.IsNullOrWhiteSpace(q))
+            return BadRequest("Search term is required");
 
-        var sql = $"SELECT Id, Title, Author FROM Books WHERE Title LIKE '%{q}%' AND IsHidden = 0"; // vulnerable!
-        var cmd = new SqliteCommand(sql, con);
-        var reader = cmd.ExecuteReader();
-
-        while (reader.Read())
-        {
-            books.Add(new {
-                Id = reader["Id"],
-                Title = reader["Title"],
-                Author = reader["Author"]
-            });
-        }
+        var books = await db.Books
+            .Where(b => b.Title.Contains(q) || b.Author.Contains(q) || b.Price.ToString().Contains(q))
+            .ToListAsync();
 
         return Ok(books);
     }

@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+using Microsoft.AspNetCore.Identity;
 
 namespace University_Library_Portal.Controller;
 
@@ -6,23 +6,18 @@ using Microsoft.AspNetCore.Mvc;
 
 [Route("api/[controller]")]
 [ApiController]
-public class AuthController : ControllerBase
+public class AuthController(SignInManager<IdentityUser> signInManager) : ControllerBase
 {
     [HttpPost("login")]
-    public IActionResult Login([FromBody] LoginRequest request)
+    public async Task<IActionResult> Login(LoginRequest dto)
     {
-        var query = $"SELECT Id FROM Users WHERE Username='{request.Username}' AND Password='{request.Password}'";
+        var result = await signInManager.PasswordSignInAsync(
+            dto.Username, dto.Password, false, false);
 
-        using var conn = DbHelper.GetConnection();
-        conn.Open();
+        if (!result.Succeeded)
+            return Unauthorized("Invalid credentials");
 
-        using var cmd = new SqliteCommand(query, conn);
-        var result = cmd.ExecuteScalar();
-
-        if (result != null)
-            return Ok(new { message = "Login Successful", userId = result });
-
-        return Unauthorized("Invalid credentials");
+        return Ok(new { message = "Login Successful", userId = result });
     }
 }
 
